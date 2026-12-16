@@ -165,7 +165,7 @@ def normalize_rating(rating, record):
     return {**rating, "favored_side": side, "stance": stance}
 
 
-def parse_response(response, record):
+def parse_response(response, record, normalize=normalize_rating):
     if response.get("status") != "completed":
         raise ValueError(f"Judge response incomplete: {response.get('status')}; {response.get('incomplete_details')}")
     texts = []
@@ -177,7 +177,7 @@ def parse_response(response, record):
                 texts.append(content["text"])
     if len(texts) != 1:
         raise ValueError("Expected exactly one structured judge output")
-    return normalize_rating(json.loads(texts[0]), record)
+    return normalize(json.loads(texts[0]), record)
 
 
 class OpenAIResponsesClient:
@@ -215,14 +215,19 @@ def run_judge(args, client=None):
     records, rows = load_dev(args.generations, args.matches, args.dev_ids)
     arms = args.arms.split(",") if args.arms else None
     selected = select_rows(rows, args.pilot_matches, arms, args.seed)
-    requests = [(row, request_body(records[row["match_id"]], row, args.model, args.effort,
+    return judge_rows(args, records, selected, client=client)
+
+
+def judge_rows(args, records, selected, *, client=None, make_request=request_body,
+               normalize=normalize_rating, fields=SCHEMA["required"], version=RUBRIC_VERSION):
+    requests = [(row, make_request(records[row["match_id"]], row, args.model, args.effort,
                                    args.max_output_tokens))
                 for row in selected]
     expected = {digest({"run_id": row["run_id"], "request": body}): row
                 for row, body in requests}
     if len(expected) != len(requests):
         raise ValueError("Duplicate source run IDs in judge input")
-    print(json.dumps({"model": args.model, "rubric": RUBRIC_VERSION,
+    print(json.dumps({"model": args.model, "rubric": version,
                       "matches": len({row["match_id"] for row in selected}),
                       "arms": len({row["evaluation_condition"] for row in selected}),
                       "requests": len(requests), "dry_run": args.dry_run}, indent=2))
@@ -230,7 +235,7 @@ def run_judge(args, client=None):
         return
     existing = list(read_jsonl(args.output)) if Path(args.output).exists() else []
     if (len({row.get("judgment_id") for row in existing}) != len(existing) or
-            any(row.get("judgment_id") not in expected or row.get("rubric_version") != RUBRIC_VERSION or
+            any(row.get("judgment_id") not in expected or row.get("rubric_version") != version or
                 row.get("run_id") != expected[row["judgment_id"]]["run_id"] or
                 row.get("source_output_sha256") != hashlib.sha256(
                     expected[row["judgment_id"]]["output_text"].encode()).hexdigest()
@@ -255,10 +260,10 @@ def run_judge(args, client=None):
             raise ValueError("Judge response did not identify its model")
         if response is not None and returned_models and response.get("model") not in returned_models:
             raise ValueError("Judge model changed during the run; use a new output path")
-        rating = parse_response(response, records[generation["match_id"]]) if response is not None else normalize_rating({
-            key: cached[key] for key in SCHEMA["required"]}, records[generation["match_id"]])
+        rating = parse_response(response, records[generation["match_id"]], normalize) if response is not None else normalize({
+            key: cached[key] for key in fields}, records[generation["match_id"]])
         row = {"judgment_id": judgment_id, "request_sha256": request_sha,
-               "rubric_version": RUBRIC_VERSION,
+               "rubric_version": version,
                "run_id": generation["run_id"], "match_id": generation["match_id"],
                "split": "dev", "evaluation_condition": generation["evaluation_condition"],
                "control": generation.get("control"), "alpha": generation.get("alpha"),
