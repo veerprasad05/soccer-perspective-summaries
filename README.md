@@ -62,6 +62,10 @@ The `experiment/concise-steering` branch implements train-only Qwen activation e
 
 The `record-concise-open-v1` neutral prompt mode removes the balanced-audience and restrained-language instructions while preserving the BBC factual system rules and match facts. It has separate output paths and baseline checks; see `notes/open-neutral-steering.md` for the A6000 smoke commands. This mode has no GPU results yet.
 
+## Final study on Insomnia
+
+Run `bash jobs/submit-final-study.sh --dry-run` to inventory the layer sweeps and pilot artifacts, then `bash jobs/submit-final-study.sh` to queue generation, blinded scoring, selection, and held-out evaluation. The [final study runbook](notes/final-study.md) covers setup, restart behavior, human review, and outputs.
+
 ## Version control and transfer
 
 This directory is a Git repository. It tracks code, configuration, notes, and the approved match-ID split. The BBC ZIP, parsed match records, archive samples, caches, and generated results are ignored. Use a **private remote** for ongoing code changes, then clone or pull on Insomnia. Transfer `data/processed/matches.jsonl` separately with `rsync`, because Git deliberately omits it; see `notes/hpc-setup.md`. A local `git init` alone does not create a remote that the cluster can pull from.
