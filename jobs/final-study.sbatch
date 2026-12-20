@@ -11,6 +11,10 @@ marker="$root/done/$stage-$index"
 exec 9>"$marker.lock"
 flock 9
 if [[ ! -e "$marker" ]]; then
-    python -u -m src.final_study "$stage" --root "$root" --index "$index"
+    module=src.final_study
+    if [[ "$stage" == score-dev || "$stage" == score-test ]]; then
+        module=src.retry_stance_score
+    fi
+    python -u -m "$module" "$stage" --root "$root" --index "$index"
     touch "$marker"
 fi

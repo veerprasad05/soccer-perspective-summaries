@@ -21,7 +21,7 @@ bash jobs/submit-final-study.sh
 squeue -u "$USER"
 ```
 
-One command queues smoke, development generation, merge, scoring, selection, test preparation, held-out generation, merge, scoring and reporting. The launcher records the Slurm IDs and parent jobs in `jobs.json`. GPU arrays run at most two fixtures concurrently. CPU judge arrays run at most four. Each completed generation and API response is checkpointed on scratch. After a timeout or transient API failure, inspect the corresponding `slurm-*.out` log and rerun the same submission command. Completed tasks have markers under `done/`. Active tasks keep their original jobs; failed array elements can resume individually. Keep the working checkout at the same commit while the queue runs.
+One command queues smoke, development generation, merge, scoring, selection, test preparation, held-out generation, merge, scoring and reporting. The launcher records the Slurm IDs and parent jobs in `jobs.json`. GPU arrays run at most two fixtures concurrently. CPU judge arrays run at most four. Completed generations and validated API responses are checkpointed on scratch. If Luna returns an invalid stance rating, the score worker resumes from cache up to twice within the allocation, using the same request and rubric. A third rejection leaves the shard incomplete and surfaces the traceback. After a timeout or transient API failure, inspect the corresponding `slurm-*.out` log and rerun the same submission command. Completed tasks have markers under `done/`. Active tasks keep their original jobs; failed array elements can resume individually. Keep the working checkout at the same commit while the queue runs.
 
 ## What gets evaluated
 
